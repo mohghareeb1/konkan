@@ -136,8 +136,12 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px 
 .stage .g{display:inline-flex;align-items:center;gap:4px}
 .stage .x{min-height:28px;padding:0 8px;font-size:12px;background:#3a1512}
 .stage .sum{font-size:13px;width:100%}
-.hand{display:flex;flex-wrap:wrap;gap:4px 3px;justify-content:center;padding-top:10px;margin-top:auto}
-.hand .cd{cursor:pointer}
+.hand{display:flex;flex-wrap:wrap;gap:4px 3px;justify-content:center;padding-top:10px;margin-top:auto;direction:ltr}
+.hand .cd{cursor:pointer;touch-action:none}
+.hand .cd.gs{margin-left:6px}
+.cd.insb{box-shadow:-6px 0 0 var(--gold)}.cd.insa{box-shadow:6px 0 0 var(--gold)}
+.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.hint{text-align:center;font-size:12px;color:var(--mute);margin:0}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
 .acts button{padding:0 8px;font-size:15px}
 .tools{display:flex;gap:6px}.tools button{flex:1;min-height:38px;font-size:13px;background:rgba(255,255,255,.07)}
@@ -364,7 +368,7 @@ function resHTML(r,ph,pls){
 }
 
 // --- player ---
-let ME=null,PN=null,P=null,acts=[],lastN=0,sel=new Set(),staged=[],order=[],known=null,fresh=new Set(),lastRd=-1,lastErr=null,stat='',tgtMode=false;
+let ME=null,PN=null,P=null,acts=[],lastN=0,sel=new Set(),staged=[],order=[],known=null,fresh=new Set(),lastRd=-1,starts=new Set(),drag=null,lastErr=null,stat='',tgtMode=false;
 function pid(){let i=store.get('kon_pid');if(!i){i='p'+Math.random().toString(36).slice(2,10);store.set('kon_pid',i)}return i}
 function pushPres(){PN&&PN.update({pid:ME.pid,name:ME.name,acts})}
 function send(t,extra={}){lastN=Math.max(Date.now(),lastN+1);acts.push({t,n:lastN,...extra});acts=acts.slice(-6);pushPres()}
@@ -382,8 +386,26 @@ function onPub(pub){
 }
 function mySeat(){return P?P.pl.findIndex(p=>p.id===ME.pid):-1}
 function myHand(){const s=mySeat();return s<0?[]:P.pl[s].h}
-function sortBy(k){const h=myHand();order=[...h].sort((a,b)=>{const ka=isJ(a)?999:k==='s'?S(a)*20+R(a):R(a)*10+S(a),kb=isJ(b)?999:k==='s'?S(b)*20+R(b):R(b)*10+S(b);return ka-kb});renderPlayer()}
+function arrange(hand){
+ const js=hand.filter(isJ);let rest=hand.filter(c=>!isJ(c));const groups=[];
+ const best=cs=>{let b=null;const take=m=>{if(!b||m.length>b.length||(m.length===b.length&&analyze(m).v>analyze(b).v))b=m};
+  for(let s=0;s<4;s++){const by={};cs.filter(c=>S(c)===s).forEach(c=>{by[R(c)]??=c});if(by[1]!==undefined)by[14]=by[1];
+   let cur=[];for(let p=1;p<=15;p++){if(by[p]!==undefined&&!(p===14&&cur[0]===by[1])){cur.push(by[p])}else{if(cur.length>=3)take(cur);cur=by[p]!==undefined?[by[p]]:[]}}}
+  for(let r=1;r<=13;r++){const by={};cs.filter(c=>R(c)===r).forEach(c=>{by[S(c)]??=c});const m=Object.values(by);if(m.length>=3)take(m)}
+  return b};
+ for(let m;(m=best(rest));){groups.push(m);rest=rest.filter(c=>!m.includes(c))}
+ while(js.length){let pick=null,pv=-1;
+  for(const a of rest)for(const b of rest){if(a===b)continue;let g=null;
+   if(S(a)===S(b)&&R(b)-R(a)===1)g=[a,b,js[0]];else if(S(a)===S(b)&&R(b)-R(a)===2)g=[a,js[0],b];else if(R(a)===R(b)&&S(a)<S(b))g=[a,b,js[0]];
+   if(g){const v=analyze(g)?.v||0;if(v>pv){pv=v;pick=g}}}
+  if(!pick)break;groups.push(pick);js.shift();rest=rest.filter(c=>!pick.includes(c))}
+ const loose=[...js,...rest.sort((a,b)=>S(a)*20+R(a)-(S(b)*20+R(b)))];
+ const st=new Set(groups.map(g=>g[0]));if(loose.length&&groups.length)st.add(loose[0]);
+ return {order:[...groups.flat(),...loose],starts:st};
+}
+function doArrange(){const a=arrange(myHand());order=a.order;starts=a.starts;renderPlayer()}
 function renderPlayer(){
+ if(drag&&drag.on)return;
  const el=$('player');el.classList.remove('hide');
  if(!P||P.ph==='lobby'||mySeat()<0){
   const inGame=P&&P.ph!=='lobby';
@@ -392,8 +414,9 @@ function renderPlayer(){
  // prune local state
  const hs=new Set(hand);staged=staged.map(g=>g.filter(c=>hs.has(c))).filter(g=>g.length);
  const stagedSet=new Set(staged.flat());for(const c of [...sel])if(!hs.has(c)||stagedSet.has(c))sel.delete(c);
- if(P.rd!==lastRd){lastRd=P.rd;known=null;fresh.clear();order=[]}
+ let auto=false;if(P.rd!==lastRd){lastRd=P.rd;known=null;fresh.clear();order=[];starts.clear();auto=true}
  order=order.filter(c=>hs.has(c));for(const c of hand)if(!order.includes(c))order.push(c);
+ if(auto){const a=arrange(hand);order=a.order;starts=a.starts}
  if(!known)known=new Set(hand);for(const c of hand)if(!known.has(c)){known.add(c);fresh.add(c)}
  const isNew=c=>fresh.has(c);
  const show=order.filter(c=>!stagedSet.has(c));
@@ -408,15 +431,16 @@ function renderPlayer(){
  <div class="prow"><div class="pile" id="pStock"><span class="back"></span>اسحب (${P.st})</div><div class="status ${my?'go':''}">${status}</div><div class="pile" id="pDisc">${P.d!==null?cardHTML(P.d):'<span class="empty"></span>'}خد المرمية</div></div>
  ${byOwner.length?`<div class="pmelds">${byOwner.map(o=>`<div class="own">${esc(o.n)}</div><div class="row">${o.ms.map(m=>`<div class="meld ${tgtMode?'tgt':''}" data-m="${m.k}">${m.c.map(c=>cardHTML(c)).join('')}</div>`).join('')}</div>`).join('')}</div>`:''}
  ${staged.length?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'}`}</div></div>`:''}
- <div class="hand">${show.map(c=>cardHTML(c,(sel.has(c)?'sel ':'')+(isNew(c)?'new':''))).join('')}</div>
+ <div class="hand">${show.map((c,i)=>cardHTML(c,(sel.has(c)?'sel ':'')+(isNew(c)?'new ':'')+(i&&starts.has(c)?'gs':''))).join('')}</div>
  <div class="acts">${my&&!dr?`<button class="pri" id="aDraw">اسحب</button><button id="aTake" ${P.d===null?'disabled':''}>خد المرمية</button>`:''}
  ${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${staged.length&&si.ok&&canOpen?'':'disabled'}>نزّل</button><button id="aLay" ${sel.size>=1?'':'disabled'}>${tgtMode?'اختار مجموعة فوق':'ضيف / بدّل جوكر'}</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
- <div class="tools"><button id="tS">رتّب بالشكل</button><button id="tR">رتّب بالرقم</button><button id="tM" ${sel.size>=2?'':'disabled'}>لِم المختار</button><button id="pHome">خروج</button></div>
+ <p class="hint">اسحب أي ورقة بصباعك عشان تحركها، أو دوس «رتّب» يرتّبها مجموعات</p>
+ <div class="tools"><button id="tA">رتّب</button><button id="pHome">خروج</button></div>
  ${stat?`<p style="text-align:center;font-size:13px;color:var(--mute);margin:0">${esc(stat)}</p>`:''}`;
 }
 function playerClick(e){
  const q=x=>e.target.closest(x);
- const t=q('[data-x]')||q('[data-m]')||q('.hand [data-c]')||q('#pStock')||q('#pDisc')||q('button[id]');if(!t)return;
+ const t=q('[data-x]')||q('[data-m]')||q('#pStock')||q('#pDisc')||q('button[id]');if(!t)return;
  const id=t.id;
  if(id==='pHome'){goHome();return}
  if(!P)return;
@@ -427,7 +451,6 @@ function playerClick(e){
   const k=+t.dataset.m,cs=P.m[k].slice(1),ids=[...sel],opts=[{t:'ضيف على المجموعة دي',cls:'pri',f:()=>{send('lay',{c:ids,m:k});sel.clear();tgtMode=false}}];
   if(ids.length===1&&cs.some(isJ))opts.push({t:'بدّل الجوكر بالورقة دي',f:()=>{send('swap',{c:ids[0],m:k});sel.clear();tgtMode=false}});
   sheet('',opts);return}
- if(t.dataset.c!==undefined&&t.closest('.hand')){const c=+t.dataset.c;fresh.delete(c);sel.has(c)?sel.delete(c):sel.add(c);renderPlayer();return}
  if(id==='pStock'){if(my&&!dr)send('draw');return}
  if(id==='pDisc'){if(my&&!dr&&P.d!==null)send('take');return}
  switch(id){
@@ -439,9 +462,7 @@ function playerClick(e){
   case 'aDisc':send('disc',{c:[...sel][0]});sel.clear();break;
   case 'aUndo':send('undo');staged=[];sel.clear();break;
   case 'pNext':send(P.ph==='over'?'newgame':'next');break;
-  case 'tS':sortBy('s');break;
-  case 'tR':sortBy('r');break;
-  case 'tM':{const ids=order.filter(c=>sel.has(c));const first=order.findIndex(c=>sel.has(c));const rest=order.filter(c=>!sel.has(c));rest.splice(first,0,...ids);order=rest;renderPlayer();break}
+  case 'tA':doArrange();break;
  }
 }
 
@@ -459,6 +480,18 @@ function boot(){
  $('bHome').onclick=goHome;
  $('res').onclick=e=>{if(e.target.id==='bNext'){if(G.phase==='over'){G.players.forEach(p=>p.score=0);G.round=0}deal(G);tPublish()}};
  $('player').addEventListener('click',playerClick);
+ const pl=$('player'),clr=()=>pl.querySelectorAll('.insb,.insa').forEach(x=>x.classList.remove('insb','insa'));
+ pl.addEventListener('pointerdown',e=>{const el=e.target.closest('.hand .cd');if(!el)return;drag={c:+el.dataset.c,x0:e.clientX,y0:e.clientY,on:false,el,t:null};try{el.setPointerCapture(e.pointerId)}catch(_){}});
+ pl.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<8)return;drag.on=true;const g=drag.el.cloneNode(true);g.classList.add('ghost');g.classList.remove('sel');document.body.appendChild(g);drag.g=g;drag.el.style.opacity='.3'}
+  e.preventDefault();drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';clr();drag.t=null;
+  const tg=document.elementFromPoint(e.clientX,e.clientY)?.closest('.hand .cd');
+  if(tg&&tg!==drag.el){const r=tg.getBoundingClientRect(),before=e.clientX<r.left+r.width/2;tg.classList.add(before?'insb':'insa');drag.t={c:+tg.dataset.c,before}}});
+ const end=e=>{if(!drag)return;const d=drag;drag=null;clr();d.g?.remove();
+  if(!d.on){if(e.type==='pointerup'){fresh.delete(d.c);sel.has(d.c)?sel.delete(d.c):sel.add(d.c)}}
+  else if(d.t){order=order.filter(c=>c!==d.c);const i=order.indexOf(d.t.c);order.splice(d.t.before?i:i+1,0,d.c);starts.clear()}
+  renderPlayer()};
+ pl.addEventListener('pointerup',end);pl.addEventListener('pointercancel',end);
  const h=location.hash.slice(1);
  if(h==='table')startTable();
  else if(h==='player'&&store.get('kon_name')&&(inClaude||qs.get('r')))startPlayer(store.get('kon_name'),qs.get('r'));
