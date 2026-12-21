@@ -102,6 +102,25 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px 
 #res table{width:100%;border-collapse:collapse;font-size:18px}
 #res td,#res th{padding:8px;border-bottom:1px solid rgba(255,255,255,.1)}
 .tbar{position:fixed;top:8px;left:8px;display:flex;gap:6px;z-index:5}
+.tap{cursor:pointer}.tap:active{transform:scale(.96)}
+.mid .pile.can{color:var(--gold)}.mid .pile.can .back,.mid .pile.can .cd,.mid .pile.can .empty{box-shadow:0 0 0 4px var(--gold),0 0 24px rgba(242,193,78,.6)}
+.zone .meld{cursor:pointer}.zone .meld.can{outline:2px dashed var(--gold);outline-offset:2px}
+.timer{--p:0;width:40px;height:40px;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.12) 0);display:grid;place-items:center;font-weight:800;font-size:14px}
+.timer span{width:30px;height:30px;border-radius:50%;background:var(--felt);display:grid;place-items:center}
+.timer.late{background:var(--acc);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.15)}}
+.selinfo{font-size:14px;color:var(--gold)}
+.flyb{animation:flyb .45s ease-out}.flyt{animation:flyt .45s ease-out}
+@keyframes flyb{from{transform:translateY(220px) rotate(-12deg);opacity:.2}}
+@keyframes flyt{from{transform:translateY(-220px) rotate(12deg);opacity:.2}}
+.popin{animation:popin .5s ease-out}
+@keyframes popin{from{transform:scale(.4);opacity:0}}
+#party{position:fixed;inset:0;pointer-events:none;z-index:45;display:grid;place-items:center;overflow:hidden}
+#party b{font:800 120px/1 "Reem Kufi",Cairo;color:var(--gold);text-shadow:0 6px 30px rgba(0,0,0,.6);animation:popin .6s ease-out}
+#party i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 2.6s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.hist{width:100%;border-collapse:collapse;font-size:16px}.hist td,.hist th{padding:6px;border-bottom:1px solid rgba(255,255,255,.1)}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}.bar i.hot{background:var(--acc)}
 .tbar button{min-height:36px;font-size:13px;padding:0 10px}
 </style>
 <section id="lobby" class="hide"><div class="box">
@@ -116,6 +135,7 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px 
 <section id="table" class="hide"></section>
 <div class="tbar hide" id="tbar"><button class="gh" id="bReset">لعبة جديدة</button><button class="gh" id="bHome">خروج</button></div>
 <div id="res" class="hide"><div class="box" id="resIn"></div></div>
+<div id="party" class="hide"></div>
 
 <style>
 #player{min-height:100vh;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));gap:8px;--cw:calc((100vw - 20px) / 8 - 3px)}
@@ -197,7 +217,7 @@ function stageInfo(groups,opened){
 function shuffle(a){const r=new Uint32Array(a.length);crypto.getRandomValues(r);for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 
 // --- engine (runs on the table) ---
-function newGame(){return {v:1,phase:'lobby',players:[],melds:[],stock:[],disc:[],turn:0,drew:false,took:null,mgo:false,wasOpen:false,starter:-1,round:0,msg:'',res:null,ack:{},err:null}}
+function newGame(){return {v:1,phase:'lobby',players:[],melds:[],stock:[],disc:[],turn:0,drew:false,took:null,mgo:false,wasOpen:false,starter:-1,round:0,msg:'',res:null,ack:{},err:null,hist:[],turnAt:0}}
 function deal(G){
  const n=G.players.length,deck=shuffle([...Array(106).keys()]);
  G.starter=(G.starter+1)%n;G.round++;
@@ -210,7 +230,7 @@ function takeCards(hand,ids){if(new Set(ids).size!==ids.length)return false;if(!
 function act(G,pi,a){
  const p=G.players[pi];
  if(a.t==='next'){if(G.phase==='end'){deal(G);return null}return 'مش وقته'}
- if(a.t==='newgame'){if(G.phase==='over'){G.players.forEach(x=>x.score=0);G.round=0;deal(G);return null}return 'مش وقته'}
+ if(a.t==='newgame'){if(G.phase==='over'){G.players.forEach(x=>x.score=0);G.round=0;G.hist=[];deal(G);return null}return 'مش وقته'}
  if(G.phase!=='play')return 'الجولة مش شغالة';
  if(!p)return 'إنت مش في اللعبة دي';
  if(G.turn!==pi)return 'مش دورك';
@@ -271,6 +291,7 @@ function endRound(G,w){
  const hand=w>=0&&!G.wasOpen;
  G.res={w,hand,rows:G.players.map((p,i)=>{let pts=i===w?(hand?HAND_BONUS:0):p.hand.reduce((s,c)=>s+pen(c),0)*(hand?2:1);if(w<0)pts=0;p.score+=pts;return {n:p.name,pts,tot:p.score,left:p.hand.length}})};
  G.msg=w<0?'الكومة خلصت، الجولة اتلغت':`${G.players[w].name} خلّص ورقه`+(hand?' هاند!':'');
+ (G.hist||=[]).push(G.res.rows.map(x=>x.pts));
  const mx=Math.max(...G.players.map(p=>p.score));
  if(mx>=LOSE_AT){G.phase='over';G.res.loser=G.players.findIndex(p=>p.score===mx)}else G.phase='end';
  G.snap=null;return null;
@@ -290,14 +311,14 @@ async function netTable(onPlayers,setStat){
   const room=await self.claude.use('room');
   if(!room){setStat('مش قادر يتصل. لازم تكون داخل على claude.ai بحسابك.');return null}
   room.onConnection(c=>setStat(c?'متصل':'بيعيد الاتصال...'));
-  room.onPeers(ch=>{const m={};for(const p of ch.peers){const s=p.presence;if(s&&s.role==='p'&&s.pid)m[s.pid]={name:String(s.name||'لاعب').slice(0,16),acts:Array.isArray(s.acts)?s.acts:[],on:true}}onPlayers(m)},e=>setStat('الاتصال وقف: '+e.code));
+  room.onPeers(ch=>{const m={};for(const p of ch.peers){const s=p.presence;if(s&&s.role==='p'&&s.pid)m[s.pid]={name:String(s.name||'لاعب').slice(0,16),acts:Array.isArray(s.acts)?s.acts:[],sel:Array.isArray(s.sel)?s.sel:[],on:true}}onPlayers(m)},e=>setStat('الاتصال وقف: '+e.code));
   return {send(pub){room.presence({role:'t',s:pub}).catch(e=>setStat('مشكلة في الإرسال: '+e.code))}};
  }
  await loadScript(PEERJS);
  let code=store.get('kon_code');if(!code){code=String(1000+Math.floor(Math.random()*9000));store.set('kon_code',code)}
  const peer=new Peer('konkan-'+code);const conns=new Map(),m={};let last=null;
  peer.on('open',()=>setStat('متصل. الكود '+code));peer.on('error',e=>setStat('خطأ: '+e.type));peer.on('disconnected',()=>peer.reconnect());
- peer.on('connection',conn=>{conn.on('open',()=>{conns.set(conn.peer,conn);if(last)conn.send(last)});conn.on('data',d=>{if(!d||!d.pid)return;m[d.pid]={name:String(d.name||'لاعب').slice(0,16),acts:Array.isArray(d.acts)?d.acts:[],on:true,cid:conn.peer};onPlayers({...m})});conn.on('close',()=>{conns.delete(conn.peer);for(const k in m)if(m[k].cid===conn.peer)delete m[k];onPlayers({...m})})});
+ peer.on('connection',conn=>{conn.on('open',()=>{conns.set(conn.peer,conn);if(last)conn.send(last)});conn.on('data',d=>{if(!d||!d.pid)return;m[d.pid]={name:String(d.name||'لاعب').slice(0,16),acts:Array.isArray(d.acts)?d.acts:[],sel:Array.isArray(d.sel)?d.sel:[],on:true,cid:conn.peer};onPlayers({...m})});conn.on('close',()=>{conns.delete(conn.peer);for(const k in m)if(m[k].cid===conn.peer)delete m[k];onPlayers({...m})})});
  return {code,send(pub){last=pub;conns.forEach(c=>c.open&&c.send(pub))}};
 }
 
@@ -324,7 +345,16 @@ function pubOf(){
   pl:G.players.map(p=>({id:p.pid,n:p.name,op:p.opened?1:0,sc:p.score,h:p.hand})),m:G.melds.map(m=>[m.o,...m.c]),msg:G.msg,res:G.res,ack:G.ack,e:G.err,
   lob:G.phase==='lobby'?Object.entries(PL).map(([k,v])=>v.name):null};
 }
-function tPublish(){TN&&TN.send(pubOf());store.set('kon_G',G);renderTable()}
+let turnKey='';
+function tPublish(){const k=G.phase+'|'+G.round+'|'+G.turn;if(k!==turnKey){turnKey=k;G.turnAt=Date.now()}TN&&TN.send(pubOf());store.set('kon_G',G);renderTable()}
+const TURN_SEC=45;
+let AC=null;
+function snd(notes){try{AC||=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();let t=AC.currentTime;for(const [f,d,type] of notes){const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.7}}catch(e){}}
+const SND={draw:[[520,.08,'triangle']],disc:[[180,.18,'square']],meld:[[660,.12],[880,.18]],hand:[[523,.12],[659,.12],[784,.12],[1047,.35]],err:[[140,.25,'sawtooth']],late:[[880,.1],[880,.1]],round:[[392,.15],[523,.25]]};
+function party(text){const el=$('party');el.innerHTML=`<b>${esc(text)}</b>`+Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${['#f2c14e','#ff5a4e','#fff','#4fd1a5'][i%4]};animation-delay:${Math.random()*.8}s"></i>`).join('');el.classList.remove('hide');clearTimeout(party.t);party.t=setTimeout(()=>el.classList.add('hide'),3200)}
+function tAct(a){const pi=G.turn,p=G.players[pi];if(!p||G.phase!=='play')return;const er=act(G,pi,a);if(er){toast(er);snd(SND.err);G.err={p:p.pid,t:er,k:(G.err?.k||0)+1}}tPublish()}
+let prevT=null,lateFor=0,lastVK='';
+setInterval(()=>{const el=document.querySelector('#table .timer');if(!el||!G||G.phase!=='play')return;const left=Math.max(0,TURN_SEC-Math.floor((Date.now()-G.turnAt)/1000));el.style.setProperty('--p',left/TURN_SEC*100);el.querySelector('span').textContent=left;if(left===0){el.classList.add('late');if(lateFor!==G.turnAt){lateFor=G.turnAt;snd(SND.late)}}},500);
 let lobKey='';
 function onPlayers(m){
  PL=m;const k=Object.entries(m).map(([a,b])=>a+b.name).join('|');let dirty=G.phase==='lobby'&&k!==lobKey;lobKey=k;
@@ -349,19 +379,32 @@ function startTable(){
 function renderTable(){
  const lob=G.phase==='lobby';
  $('lobby').classList.toggle('hide',!lob);$('table').classList.toggle('hide',lob);$('tbar').classList.toggle('hide',lob);
- if(lob){const names=Object.values(PL).map(p=>p.name);$('lobbyList').innerHTML=names.length?names.map((n,i)=>`<li>${i+1}. ${esc(n)}</li>`).join(''):'<li style="color:var(--mute)">لسه محدش دخل</li>';$('bStart').disabled=names.length<2;$('bStart').textContent=names.length>4?'أقصى عدد 4 لاعبين':'وزّع الورق';return}
- const zone=(i,top)=>{const p=G.players[i];if(!p)return '<div class="zone"></div>';const on=!!PL[p.pid];
-  return `<div class="zone ${top?'top':''} ${G.turn===i&&G.phase==='play'?'turn':''}"><div class="zhead"><h2>${esc(p.name)}</h2><span class="sc">${p.score} نقطة</span>${G.turn===i&&G.phase==='play'?'<span class="tag">دوره</span>':''}${p.opened?'':'<span class="sc">لسه ما نزلش</span>'}${on?'':'<span class="off">مش متصل</span>'}<span class="backs">${p.hand.map(()=>'<span class="back"></span>').join('')}</span></div>
-  <div class="melds">${G.melds.map(m=>m.o===i?`<div class="meld">${m.c.map(c=>cardHTML(c)).join('')}</div>`:'').join('')}</div></div>`};
+ if(lob){lastVK='';const names=Object.values(PL).map(p=>p.name);$('lobbyList').innerHTML=names.length?names.map((n,i)=>`<li>${i+1}. ${esc(n)}</li>`).join(''):'<li style="color:var(--mute)">لسه محدش دخل</li>';$('bStart').disabled=names.length<2;$('bStart').textContent=names.length>4?'أقصى عدد 4 لاعبين':'وزّع الورق';return}
+ const cur=G.players[G.turn],curSel=G.phase==='play'&&cur&&PL[cur.pid]?PL[cur.pid].sel.filter(c=>cur.hand.includes(c)):[];
+ const top=G.disc.length?G.disc[G.disc.length-1]:null;
+ const vk=JSON.stringify([G.phase,G.round,G.turn,G.drew,top,G.melds,G.stock.length,G.disc.length,G.msg,curSel,G.players.map(p=>[p.hand.length,p.score,p.opened,!!PL[p.pid]])]);if(vk===lastVK)return;lastVK=vk;
+ const snap={dl:G.disc.length,top,ml:G.melds.length,mc:G.melds.map(m=>m.c.length).join(),st:G.stock.length,ph:G.phase,rd:G.round};
+ const pv=prevT;prevT=snap;const fresh=pv&&pv.rd===snap.rd&&pv.ph==='play';
+ let flyDisc=false,newMelds=new Set();
+ if(fresh){if(snap.dl>pv.dl&&snap.top!==pv.top){flyDisc=true;snd(SND.disc)}else if(snap.st<pv.st||snap.dl<pv.dl)snd(SND.draw);
+  if(snap.ml>pv.ml){for(let k=pv.ml;k<snap.ml;k++)newMelds.add(k);snd(SND.meld)}else if(snap.mc!==pv.mc)snd(SND.meld)}
+ if(pv&&pv.ph==='play'&&(snap.ph==='end'||snap.ph==='over')){if(G.res?.hand){party('هاند!');snd(SND.hand)}else snd(SND.round)}
+ const canDraw=G.phase==='play'&&!G.drew;
+ const zone=(i,top)=>{const p=G.players[i];if(!p)return '<div class="zone"></div>';const on=!!PL[p.pid];const isT=G.turn===i&&G.phase==='play';
+  return `<div class="zone ${top?'top':''} ${G.turn===i&&G.phase==='play'?'turn':''}"><div class="zhead">${isT?'<div class="timer"><span></span></div>':''}<h2>${esc(p.name)}</h2><span class="sc">${p.score} نقطة</span>${G.turn===i&&G.phase==='play'?'<span class="tag">دوره</span>':''}${p.opened?'':'<span class="sc">لسه ما نزلش</span>'}${on?'':'<span class="off">مش متصل</span>'}<span class="backs">${p.hand.map(()=>'<span class="back"></span>').join('')}</span>${isT&&curSel.length?`<span class="selinfo">مختار ${curSel.length} ورقة: المس المجموعة اللي عايز تضيف عليها</span>`:''}</div>
+  <div class="melds">${G.melds.map((m,k)=>m.o===i?`<div class="meld ${curSel.length&&G.drew?'can':''} ${newMelds.has(k)?'popin':''}" data-m="${k}">${m.c.map(c=>cardHTML(c)).join('')}</div>`:'').join('')}</div></div>`};
  const tops=G.players.map((p,i)=>i).filter(i=>i%2),bots=G.players.map((p,i)=>i).filter(i=>!(i%2));
  $('table').innerHTML=`<div class="side">${tops.map(i=>zone(i,true)).join('')}</div>
- <div class="mid"><div class="pile"><span class="back big" style="--cw:78px"></span>${G.stock.length} في الكومة</div>
+ <div class="mid"><div class="pile tap ${canDraw?'can':''}" id="tStock"><span class="back big" style="--cw:78px"></span>${G.stock.length} في الكومة${canDraw?' · المس واسحب':''}</div>
  <div class="info"><h2>الجولة ${G.round}</h2><div class="msg">${esc(G.msg)}</div></div>
- <div class="pile">${G.disc.length?cardHTML(G.disc[G.disc.length-1],'big'):'<span class="empty" style="--cw:78px"></span>'}الأرض (${G.disc.length})</div></div>
+ <div class="pile tap ${canDraw&&G.disc.length?'can':''}" id="tDisc">${G.disc.length?cardHTML(top,'big '+(flyDisc?(G.disc.length&&pv&&G.players.length&&((G.turn-1+G.players.length)%G.players.length)%2?'flyt':'flyb'):'')):'<span class="empty" style="--cw:78px"></span>'}الأرض (${G.disc.length})${canDraw&&G.disc.length?' · المس وخدها':''}</div></div>
  <div class="side">${bots.map(i=>zone(i,false)).join('')}</div>`;
  const r=G.res,show=G.phase==='end'||G.phase==='over';$('res').classList.toggle('hide',!show);
- if(show)$('resIn').innerHTML=resHTML(r,G.phase,G.players)+`<button class="pri" id="bNext">${G.phase==='over'?'لعبة جديدة':'الجولة الجاية'}</button>`;
+ if(show)$('resIn').innerHTML=resHTML(r,G.phase,G.players)+histHTML()+`<button class="pri" id="bNext">${G.phase==='over'?'لعبة جديدة':'الجولة الجاية'}</button>`;
 }
+function histHTML(){const h=G.hist||[];if(!h.length)return '';
+ return `<table class="hist"><tr><th>الجولة</th>${G.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>${h.map((row,i)=>`<tr><td>${i+1}</td>${row.map(x=>`<td>${x>0?'+':''}${x}</td>`).join('')}</tr>`).join('')}
+ <tr><td><b>المجموع</b></td>${G.players.map(p=>`<td><b>${p.score}</b><div class="bar"><i class="${p.score>=LOSE_AT*.8?'hot':''}" style="width:${Math.max(0,Math.min(100,p.score/LOSE_AT*100))}%"></i></div></td>`).join('')}</tr></table>`}
 function resHTML(r,ph,pls){
  const title=ph==='over'?`${esc(pls[r.loser].n??pls[r.loser].name)} وصل ${LOSE_AT} وخسر`:(r.w<0?'الجولة اتلغت':`${esc(r.rows[r.w].n)} خلّص`+(r.hand?' هاند! (السكور مضاعف)':''));
  return `<h2 style="font-size:30px;color:var(--gold)">${title}</h2><table><tr><th>اللاعب</th><th>الجولة</th><th>المجموع</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.n)}</td><td>${x.pts>0?'+':''}${x.pts}</td><td><b>${x.tot}</b></td></tr>`).join('')}</table>`;
@@ -370,7 +413,7 @@ function resHTML(r,ph,pls){
 // --- player ---
 let ME=null,PN=null,P=null,acts=[],lastN=0,sel=new Set(),staged=[],order=[],known=null,fresh=new Set(),lastRd=-1,starts=new Set(),drag=null,lastErr=null,stat='',tgtMode=false;
 function pid(){let i=store.get('kon_pid');if(!i){i='p'+Math.random().toString(36).slice(2,10);store.set('kon_pid',i)}return i}
-function pushPres(){PN&&PN.update({pid:ME.pid,name:ME.name,acts})}
+function pushPres(){PN&&PN.update({pid:ME.pid,name:ME.name,acts,sel:[...sel]})}
 function send(t,extra={}){lastN=Math.max(Date.now(),lastN+1);acts.push({t,n:lastN,...extra});acts=acts.slice(-6);pushPres()}
 function startPlayer(name,code){
  ME={pid:pid(),name};store.set('kon_name',name);
@@ -422,18 +465,17 @@ function renderPlayer(){
  const show=order.filter(c=>!stagedSet.has(c));
  const si=stageInfo(staged,me.op);
  const canOpen=me.op||(si.total>=OPEN_MIN&&si.run)||(hand.length-si.cnt<=1);
- let status=P.ph!=='play'?'':my?(dr?(P.tk&&!me.op?'خدت المرمية: لازم تنزل 51 بسلسلة':P.mg?'بدّلت جوكر: لازم تخلص ورقك':'نزّل أو ضيف، وبعدين ارمي ورقة'):'دورك: اسحب ورقة'):`دور ${esc(P.pl[P.tu]?.n)}`;
+ let status=P.ph!=='play'?'':my?(dr?(P.tk&&!me.op?'خدت المرمية: لازم تنزل 51 بسلسلة':P.mg?'بدّلت جوكر: لازم تخلص ورقك':'نزّل، أو اختار ورق والمس المجموعة على الترابيزة، وبعدين ارمي'):'دورك: اسحب من الترابيزة (الكومة أو الأرض)'):`دور ${esc(P.pl[P.tu]?.n)}`;
  let resBlock='';
  if(P.ph==='end'||P.ph==='over')resBlock=`<div class="pres">${resHTML(P.res,P.ph,P.pl)}<button class="pri" style="width:100%;margin-top:10px" id="pNext">${P.ph==='over'?'لعبة جديدة':'الجولة الجاية'}</button></div>`;
  const byOwner=P.pl.map((p,i)=>({i,n:p.n,ms:P.m.map((m,k)=>({k,o:m[0],c:m.slice(1)})).filter(x=>x.o===i)})).filter(x=>x.ms.length);
  el.innerHTML=`<div class="pbar">${P.pl.map((p,i)=>`<div class="pl ${P.tu===i&&P.ph==='play'?'turn':''}"><b>${esc(p.n)}${i===s?' (إنت)':''}</b>${p.sc} نقطة · ${p.h.length} ورقة${p.op?'':' · لسه'}</div>`).join('')}</div>
  ${resBlock}
- <div class="prow"><div class="pile" id="pStock"><span class="back"></span>اسحب (${P.st})</div><div class="status ${my?'go':''}">${status}</div><div class="pile" id="pDisc">${P.d!==null?cardHTML(P.d):'<span class="empty"></span>'}خد المرمية</div></div>
- ${byOwner.length?`<div class="pmelds">${byOwner.map(o=>`<div class="own">${esc(o.n)}</div><div class="row">${o.ms.map(m=>`<div class="meld ${tgtMode?'tgt':''}" data-m="${m.k}">${m.c.map(c=>cardHTML(c)).join('')}</div>`).join('')}</div>`).join('')}</div>`:''}
+ <div class="status ${my?'go':''}" style="padding:8px 0">${status}</div>
  ${staged.length?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'}`}</div></div>`:''}
  <div class="hand">${show.map((c,i)=>cardHTML(c,(sel.has(c)?'sel ':'')+(isNew(c)?'new ':'')+(i&&starts.has(c)?'gs':''))).join('')}</div>
- <div class="acts">${my&&!dr?`<button class="pri" id="aDraw">اسحب</button><button id="aTake" ${P.d===null?'disabled':''}>خد المرمية</button>`:''}
- ${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${staged.length&&si.ok&&canOpen?'':'disabled'}>نزّل</button><button id="aLay" ${sel.size>=1?'':'disabled'}>${tgtMode?'اختار مجموعة فوق':'ضيف / بدّل جوكر'}</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
+ <div class="acts">
+ ${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${staged.length&&si.ok&&canOpen?'':'disabled'}>نزّل</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
  <p class="hint">اسحب أي ورقة بصباعك عشان تحركها، أو دوس «رتّب» يرتّبها مجموعات</p>
  <div class="tools"><button id="tA">رتّب</button><button id="pHome">خروج</button></div>
  ${stat?`<p style="text-align:center;font-size:13px;color:var(--mute);margin:0">${esc(stat)}</p>`:''}`;
@@ -476,9 +518,18 @@ function boot(){
  $('bTable').onclick=startTable;
  $('bPlayer').onclick=()=>{const n=$('iName').value.trim();if(!n){toast('اكتب اسمك');return}const c=$('iCode').value.trim();if(!inClaude&&!c){toast('اكتب كود الترابيزة');return}startPlayer(n,c)};
  $('bStart').onclick=()=>{const list=Object.entries(PL).slice(0,4);if(list.length<2)return;G.players=list.map(([pid,v])=>({pid,name:v.name,hand:[],opened:false,score:0}));deal(G);tPublish()};
- $('bReset').onclick=()=>sheet('تبدأ لعبة جديدة من الصفر؟ السكور هيتمسح.',[{t:'أيوه، لعبة جديدة',cls:'pri',f:()=>{const ack=G.ack;G=newGame();G.ack=ack;tPublish()}}]);
+ $('bReset').onclick=()=>sheet('تبدأ لعبة جديدة من الصفر؟ السكور هيتمسح.',[{t:'أيوه، لعبة جديدة',cls:'pri',f:()=>{const ack=G.ack;G=newGame();G.ack=ack;prevT=null;tPublish()}}]);
  $('bHome').onclick=goHome;
- $('res').onclick=e=>{if(e.target.id==='bNext'){if(G.phase==='over'){G.players.forEach(p=>p.score=0);G.round=0}deal(G);tPublish()}};
+ $('res').onclick=e=>{if(e.target.id==='bNext'){snd(SND.round);if(G.phase==='over'){G.players.forEach(p=>p.score=0);G.round=0;G.hist=[]}deal(G);tPublish()}};
+ $('table').addEventListener('click',e=>{snd([]);if(!G||G.phase!=='play')return;
+  if(e.target.closest('#tStock')){if(!G.drew)tAct({t:'draw'});return}
+  if(e.target.closest('#tDisc')){if(!G.drew)tAct({t:'take'});return}
+  const m=e.target.closest('[data-m]');if(!m)return;const k=+m.dataset.m,cur=G.players[G.turn],sel=(PL[cur.pid]?.sel||[]).filter(c=>cur.hand.includes(c));
+  if(!G.drew){toast('اسحب الأول');return}
+  if(!sel.length){toast(cur.name+': اختار الورق على موبايلك الأول، وبعدين المس المجموعة');return}
+  const opts=[{t:'ضيف '+sel.length+' ورقة على المجموعة دي',cls:'pri',f:()=>tAct({t:'lay',c:sel,m:k})}];
+  if(sel.length===1&&G.melds[k].c.some(isJ))opts.push({t:'بدّل الجوكر بالورقة دي',f:()=>tAct({t:'swap',c:sel[0],m:k})});
+  sheet(cur.name,opts)});
  $('player').addEventListener('click',playerClick);
  const pl=$('player'),clr=()=>pl.querySelectorAll('.insb,.insa').forEach(x=>x.classList.remove('insb','insa'));
  pl.addEventListener('pointerdown',e=>{const el=e.target.closest('.hand .cd');if(!el)return;drag={c:+el.dataset.c,x0:e.clientX,y0:e.clientY,on:false,el,t:null};try{el.setPointerCapture(e.pointerId)}catch(_){}});
@@ -488,7 +539,7 @@ function boot(){
   const tg=document.elementFromPoint(e.clientX,e.clientY)?.closest('.hand .cd');
   if(tg&&tg!==drag.el){const r=tg.getBoundingClientRect(),before=e.clientX<r.left+r.width/2;tg.classList.add(before?'insb':'insa');drag.t={c:+tg.dataset.c,before}}});
  const end=e=>{if(!drag)return;const d=drag;drag=null;clr();d.g?.remove();
-  if(!d.on){if(e.type==='pointerup'){fresh.delete(d.c);sel.has(d.c)?sel.delete(d.c):sel.add(d.c)}}
+  if(!d.on){if(e.type==='pointerup'){fresh.delete(d.c);sel.has(d.c)?sel.delete(d.c):sel.add(d.c);pushPres()}}
   else if(d.t){order=order.filter(c=>c!==d.c);const i=order.indexOf(d.t.c);order.splice(d.t.before?i:i+1,0,d.c);starts.clear()}
   renderPlayer()};
  pl.addEventListener('pointerup',end);pl.addEventListener('pointercancel',end);
