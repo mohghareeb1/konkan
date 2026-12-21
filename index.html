@@ -155,7 +155,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let toastT;
-function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),3200)}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),5000)}
 function sheet(title,btns){const s=$('sheet'),i=$('sheetIn');i.innerHTML=(title?`<p>${esc(title)}</p>`:'')+btns.map((b,k)=>`<button data-k="${k}" class="${b.cls||''}">${esc(b.t)}</button>`).join('')+'<button class="gh" data-k="x">إلغاء</button>';s.classList.remove('hide');i.onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;s.classList.add('hide');if(k!=='x')btns[k].f()};s.onclick=e=>{if(e.target===s)s.classList.add('hide')}}
 
 // --- cards & rules ---
@@ -364,7 +364,7 @@ function resHTML(r,ph,pls){
 }
 
 // --- player ---
-let ME=null,PN=null,P=null,acts=[],lastN=0,sel=new Set(),staged=[],order=[],known=null,fresh=new Set(),lastRd=-1,lastErr=0,stat='',tgtMode=false;
+let ME=null,PN=null,P=null,acts=[],lastN=0,sel=new Set(),staged=[],order=[],known=null,fresh=new Set(),lastRd=-1,lastErr=null,stat='',tgtMode=false;
 function pid(){let i=store.get('kon_pid');if(!i){i='p'+Math.random().toString(36).slice(2,10);store.set('kon_pid',i)}return i}
 function pushPres(){PN&&PN.update({pid:ME.pid,name:ME.name,acts})}
 function send(t,extra={}){lastN=Math.max(Date.now(),lastN+1);acts.push({t,n:lastN,...extra});acts=acts.slice(-6);pushPres()}
@@ -377,7 +377,7 @@ function startPlayer(name,code){
 function onPub(pub){
  P=pub;if(!P){renderPlayer();return}
  const a=P.ack&&P.ack[ME.pid]||0;const before=acts.length;acts=acts.filter(x=>x.n>a);if(acts.length!==before)pushPres();
- if(P.e&&P.e.p===ME.pid&&P.e.k!==lastErr){if(lastErr)toast(P.e.t);lastErr=P.e.k}
+ const ek=P.e&&P.e.p===ME.pid?P.e.k:0;if(lastErr===null)lastErr=ek;else if(ek!==lastErr){lastErr=ek;toast(P.e.t)}
  renderPlayer();
 }
 function mySeat(){return P?P.pl.findIndex(p=>p.id===ME.pid):-1}
