@@ -149,7 +149,7 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px 
  <p id="netStat" style="color:var(--mute);font-size:13px;margin:0"></p>
 </div></section>
 <section id="table" class="hide"></section>
-<div class="tbar hide" id="tbar"><button class="gh" id="bReset">لعبة جديدة</button><button class="gh" id="bHome">خروج</button></div>
+<div class="tbar hide" id="tbar"><span id="tCode" class="hide" style="align-self:center;font-weight:700;color:var(--gold);padding:0 8px;background:rgba(15,9,5,.7);border-radius:10px;line-height:36px">‏</span><button class="gh" id="bReset">لعبة جديدة</button><button class="gh" id="bHome">خروج</button></div>
 <div id="res" class="hide"><div class="box" id="resIn"></div></div>
 <div id="party" class="hide"></div>
 
@@ -412,7 +412,7 @@ function startTable(){
  $('home').classList.add('hide');location.hash='table';
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code;$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
