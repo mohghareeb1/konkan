@@ -351,6 +351,7 @@ function act(G,pi,a){
   if(!G.drew)return 'اسحب الأول';const c=a.c;if(!p.hand.includes(c))return 'الورقة دي مش معاك';
   if(G.took!==null&&p.hand.includes(G.took))return 'الورقة اللي خدتها من الأرض لازم تنزّل بيها في نفس الدور. أو دوس تراجع';
   if(G.mgo&&p.hand.length!==1)return 'بدّلت جوكر، لازم تخلص ورقك في الدور ده. أو دوس تراجع';
+  if(p.opened&&!isJ(c)&&G.melds.some(m=>analyze([...m.c,c])))return 'الورقة دي بتركب على مجموعة نازلة، ماينفعش ترميها. ضيفها على المجموعة';
   takeCards(p.hand,[c]);G.disc.push(c);G.msg=`${nm} رمى ورقة`;
   if(!p.hand.length)return endRound(G,pi);
   G.turn=(G.turn+1)%G.players.length;G.drew=false;G.took=null;G.mgo=false;G.snap=null;return null}
