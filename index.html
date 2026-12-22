@@ -49,7 +49,7 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px 
 .meld{direction:ltr}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a0d0b;border:2px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;z-index:50;max-width:92vw;text-align:center;font-weight:600}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:40}
-#sheet>div{background:#0f3a2b;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:min(520px,100%);display:grid;gap:10px}
+#sheet>div{background:#22150c;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:min(520px,100%);display:grid;gap:10px}
 #sheet p{margin:0 0 4px;color:var(--mute)}
 </style>
 <div id="toast" class="hide"></div>
@@ -127,7 +127,7 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px 
 .timer span{width:76%;height:76%;font-size:clamp(14px,2vh,26px);border-radius:50%;background:var(--felt);display:grid;place-items:center}
 .timer.late{background:var(--acc);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.15)}}
-.selinfo{font-size:clamp(14px,2vh,28px);color:var(--gold)}
+.selinfo{font-size:clamp(16px,2.6vh,36px);color:var(--gold)}
 .flyb{animation:flyb .45s ease-out}.flyt{animation:flyt .45s ease-out}
 @keyframes flyb{from{transform:translateY(220px) rotate(-12deg);opacity:.2}}
 @keyframes flyt{from{transform:translateY(-220px) rotate(12deg);opacity:.2}}
@@ -139,7 +139,20 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px 
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .hist{width:100%;border-collapse:collapse;font-size:16px}.hist td,.hist th{padding:6px;border-bottom:1px solid rgba(255,255,255,.1)}
 .bar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}.bar i.hot{background:var(--acc)}
-.tbar button{min-height:36px;font-size:13px;padding:0 10px}
+.tbar button{min-height:clamp(36px,4.5vh,64px);font-size:clamp(13px,1.8vh,24px);padding:0 12px}
+#tCode{font-size:clamp(13px,1.9vh,26px)}
+#table .mid .pile{font-size:clamp(13px,1.8vh,26px)}
+#table .mid .pile,#table .mid .info{transition:transform .7s cubic-bezier(.3,1.2,.5,1)}
+#table.tt .mid .pile,#table.tt .mid .info{transform:rotate(180deg)}
+#table .melds .meld{transition:transform .7s cubic-bezier(.3,1.2,.5,1)}
+#table.tt .zone:not(.top) .melds .meld,#table.tb .zone.top .melds .meld{transform:rotate(180deg)}
+.selinfo{background:var(--gold);color:#2a1806!important;padding:4px 14px;border-radius:99px;font-weight:800}
+body.tablemode #toast{font-size:clamp(16px,2.6vh,34px);padding:14px 24px}
+body.tablemode #toast.rot{top:24px;bottom:auto;transform:translateX(-50%) rotate(180deg)}
+#sheet.big{align-items:center}#sheet.big>div{border-radius:20px;width:min(720px,90vw);padding:24px;gap:14px;border:1px solid rgba(217,182,112,.5)}
+#sheet.big p{font-size:clamp(18px,2.8vh,38px);color:var(--gold);text-align:center}
+#sheet.big button{min-height:clamp(56px,8vh,110px);font-size:clamp(18px,2.8vh,38px)}
+#sheet.big.rot>div{transform:rotate(180deg)}
 </style>
 <section id="lobby" class="hide"><div class="box">
  <h1>الترابيزة جاهزة</h1>
@@ -197,8 +210,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let toastT;
-function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),5000)}
-function sheet(title,btns){const s=$('sheet'),i=$('sheetIn');i.innerHTML=(title?`<p>${esc(title)}</p>`:'')+btns.map((b,k)=>`<button data-k="${k}" class="${b.cls||''}">${esc(b.t)}</button>`).join('')+'<button class="gh" data-k="x">إلغاء</button>';s.classList.remove('hide');i.onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;s.classList.add('hide');if(k!=='x')btns[k].f()};s.onclick=e=>{if(e.target===s)s.classList.add('hide')}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.toggle('rot',!!(document.body.classList.contains('tablemode')&&G&&G.phase==='play'&&G.turn%2));e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),5000)}
+function sheet(title,btns,o={}){const s=$('sheet'),i=$('sheetIn');s.classList.toggle('big',!!o.big);s.classList.toggle('rot',!!o.rot);i.innerHTML=(title?`<p>${esc(title)}</p>`:'')+btns.map((b,k)=>`<button data-k="${k}" class="${b.cls||''}">${esc(b.t)}</button>`).join('')+'<button class="gh" data-k="x">إلغاء</button>';s.classList.remove('hide');i.onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;s.classList.add('hide');if(k!=='x')btns[k].f()};s.onclick=e=>{if(e.target===s)s.classList.add('hide')}}
 
 // --- cards & rules ---
 const SU=['♠','♥','♦','♣'],RN=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
@@ -432,7 +445,7 @@ function onPlayers(m){
 }
 function startTable(){
  G=store.get('kon_G')||newGame();
- $('home').classList.add('hide');location.hash='table';store.set('kon_role','table');
+ $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
   if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code;$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
@@ -455,10 +468,11 @@ function renderTable(){
  const canDraw=G.phase==='play'&&!G.drew;
  const zone=(i,top)=>{const p=G.players[i];if(!p)return '<div class="zone"></div>';const on=!!PL[p.pid];const isT=G.turn===i&&G.phase==='play';
   return `<div class="zone ${top?'top':''} ${G.turn===i&&G.phase==='play'?'turn':''}"><div class="zhead">${isT?'<div class="timer"><span></span></div>':''}<h2>${esc(p.name)}</h2><span class="sc">${p.score} نقطة</span>${G.turn===i&&G.phase==='play'?'<span class="tag">دوره</span>':''}${p.opened?'':'<span class="sc">لسه ما نزلش</span>'}<span class="backs">${p.hand.map(c=>backHTML(deckOf(c))).join('')}</span>${isT&&curSel.length?`<span class="selinfo">مختار ${curSel.length} ورقة: المس المجموعة اللي عايز تضيف عليها</span>`:''}</div>
-  <div class="melds ${G.phase==='play'&&(i%2)!==(G.turn%2)?'flip':''}">${G.melds.map((m,k)=>m.o===i?`<div class="meld ${curSel.length&&G.drew?'can':''} ${newMelds.has(k)?'popin':''}" data-m="${k}">${m.c.map(c=>cardHTML(c)).join('')}</div>`:'').join('')}</div></div>`};
+  <div class="melds">${G.melds.map((m,k)=>m.o===i?`<div class="meld ${curSel.length&&G.drew?'can':''} ${newMelds.has(k)?'popin':''}" data-m="${k}">${m.c.map(c=>cardHTML(c)).join('')}</div>`:'').join('')}</div></div>`};
  const tops=G.players.map((p,i)=>i).filter(i=>i%2),bots=G.players.map((p,i)=>i).filter(i=>!(i%2));
+ $('table').classList.toggle('tt',G.phase==='play'&&G.turn%2===1);$('table').classList.toggle('tb',!(G.phase==='play'&&G.turn%2===1));
  $('table').innerHTML=`<div class="side">${tops.map(i=>zone(i,true)).join('')}</div>
- <div class="mid" style="transform:rotate(${G.phase==='play'&&G.turn%2?180:0}deg)"><div class="pile tap ${canDraw?'can':''}" id="tStock">${G.stock.length?`<div class="stack">${G.stock.slice(-Math.min(8,Math.ceil(G.stock.length/10))).map((c,i)=>backHTML(deckOf(c)).replace('class="back ','style="transform:translate('+(-i*1.6)+'px,'+(-i*1.6)+'px)" class="back ')).join('')}</div>`:'<span class="empty" style="--cw:var(--pcw)"></span>'}${G.stock.length} في الكومة${canDraw?' · المس واسحب':''}</div>
+ <div class="mid"><div class="pile tap ${canDraw?'can':''}" id="tStock">${G.stock.length?`<div class="stack">${G.stock.slice(-Math.min(8,Math.ceil(G.stock.length/10))).map((c,i)=>backHTML(deckOf(c)).replace('class="back ','style="transform:translate('+(-i*1.6)+'px,'+(-i*1.6)+'px)" class="back ')).join('')}</div>`:'<span class="empty" style="--cw:var(--pcw)"></span>'}${G.stock.length} في الكومة${canDraw?' · المس واسحب':''}</div>
  <div class="info"><h2>الجولة ${G.round}</h2><div class="msg">${esc(G.msg)}</div></div>
  <div class="pile tap ${canDraw&&G.disc.length?'can':''}" id="tDisc">${G.disc.length?`<div class="dpile">${G.disc.length>2?cardHTML(G.disc[G.disc.length-3],'u2'):''}${G.disc.length>1?cardHTML(G.disc[G.disc.length-2],'u1'):''}${cardHTML(top,'top '+(flyDisc?'drop':''))}</div>`:'<span class="empty" style="--cw:var(--pcw)"></span>'}الأرض (${G.disc.length})${canDraw&&G.disc.length?' · المس وخدها':''}</div></div>
  <div class="side">${bots.map(i=>zone(i,false)).join('')}</div>`;
@@ -582,7 +596,7 @@ function boot(){
  $('bTable').onclick=startTable;
  $('bPlayer').onclick=()=>{const n=$('iName').value.trim();if(!n){toast('اكتب اسمك');return}const c=$('iCode').value.trim();if(!inClaude&&!c){toast('اكتب كود الترابيزة');return}startPlayer(n,c)};
  $('bStart').onclick=()=>{const list=Object.entries(PL).slice(0,4);if(list.length<2)return;G.players=list.map(([pid,v])=>({pid,name:v.name,hand:[],opened:false,score:0}));deal(G);tPublish()};
- $('bReset').onclick=()=>sheet('تبدأ لعبة جديدة من الصفر؟ السكور هيتمسح.',[{t:'أيوه، لعبة جديدة',cls:'pri',f:()=>{const ack=G.ack;G=newGame();G.ack=ack;prevT=null;tPublish()}}]);
+ $('bReset').onclick=()=>sheet('تبدأ لعبة جديدة من الصفر؟ السكور هيتمسح.',[{t:'أيوه، لعبة جديدة',cls:'pri',f:()=>{const ack=G.ack;G=newGame();G.ack=ack;prevT=null;tPublish()}}],{big:1});
  $('bHome').onclick=goHome;
  $('res').onclick=e=>{if(e.target.id==='bNext'){snd(SND.round);if(G.phase==='over'){G.players.forEach(p=>p.score=0);G.round=0;G.hist=[]}deal(G);tPublish()}};
  $('table').addEventListener('click',e=>{snd([]);if(!G||G.phase!=='play')return;
@@ -593,7 +607,7 @@ function boot(){
   if(!sel.length){toast(cur.name+': اختار الورق على موبايلك الأول، وبعدين المس المجموعة');return}
   const opts=[{t:'ضيف '+sel.length+' ورقة على المجموعة دي',cls:'pri',f:()=>tAct({t:'lay',c:sel,m:k})}];
   if(sel.length===1&&G.melds[k].c.some(isJ))opts.push({t:'بدّل الجوكر بالورقة دي',f:()=>tAct({t:'swap',c:sel[0],m:k})});
-  sheet(cur.name,opts)});
+  sheet(cur.name+': تضيف على المجموعة دي؟',opts,{big:1,rot:G.turn%2===1})});
  $('player').addEventListener('click',playerClick);
  const pl=$('player'),clr=()=>pl.querySelectorAll('.insb,.insa').forEach(x=>x.classList.remove('insb','insa'));
  pl.addEventListener('pointerdown',e=>{const el=e.target.closest('.hand .cd');if(!el)return;drag={c:+el.dataset.c,x0:e.clientX,y0:e.clientY,on:false,el,t:null};try{el.setPointerCapture(e.pointerId)}catch(_){}});
