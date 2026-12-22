@@ -361,7 +361,7 @@ function act(G,pi,a){
  return 'حركة مش معروفة';
 }
 function endRound(G,w){
- const hand=w>=0&&!G.wasOpen;
+ const hand=w>=0&&!G.wasOpen&&G.players.every((p,i)=>i===w||!p.opened);
  G.res={w,hand,rows:G.players.map((p,i)=>{let pts=i===w?(hand?HAND_BONUS:0):p.hand.reduce((s,c)=>s+pen(c),0)*(hand?2:1);if(w<0)pts=0;p.score+=pts;return {n:p.name,pts,tot:p.score,left:p.hand.length}})};
  G.msg=w<0?'الكومة خلصت، الجولة اتلغت':`${G.players[w].name} خلّص ورقه`+(hand?' هاند!':'');
  (G.hist||=[]).push(G.res.rows.map(x=>x.pts));
