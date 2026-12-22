@@ -177,6 +177,7 @@ body.tablemode #toast.rot{top:24px;bottom:auto;transform:translateX(-50%) rotate
  <ul id="lobbyList"></ul>
  <button class="pri" id="bStart" disabled>وزّع الورق</button>
  <button class="gh" id="bLog2">سجل القعدات</button>
+ <button class="gh" id="bHome2">خروج (الموبايل ده مش الترابيزة)</button>
  <p id="netStat" style="color:var(--mute);font-size:13px;margin:0"></p>
 </div></section>
 <section id="table" class="hide"></section>
@@ -638,7 +639,7 @@ function boot(){
  $('bPlayer').onclick=()=>{const n=$('iName').value.trim();if(!n){toast('اكتب اسمك');return}const c=$('iCode').value.trim();if(!inClaude&&!c){toast('اكتب كود الترابيزة');return}startPlayer(n,c)};
  $('bStart').onclick=()=>{const list=Object.entries(PL).slice(0,4);if(list.length<2)return;G.players=list.map(([pid,v])=>({pid,name:v.name,hand:[],opened:false,score:0}));deal(G);tPublish()};
  $('bReset').onclick=()=>sheet('تبدأ لعبة جديدة من الصفر؟ السكور هيتمسح.',[{t:'أيوه، لعبة جديدة',cls:'pri',f:()=>{const ack=G.ack;G=newGame();G.ack=ack;prevT=null;tPublish()}}],{big:1});
- $('bHome').onclick=goHome;
+ $('bHome').onclick=goHome;$('bHome2').onclick=goHome;
  $('res').addEventListener('click',e=>{if(e.target.id==='bLogRes')showLog()});
  $('bLog').onclick=showLog;$('bLog2').onclick=showLog;
  $('logv').onclick=e=>{const id=e.target.id;if(id==='bLogClose'||id==='logv')$('logv').classList.add('hide');else if(id==='bLogClear')sheet('تمسح سجل القعدات كله؟',[{t:'أيوه، امسحه',cls:'pri',f:()=>{store.set('kon_log',[]);showLog()}}],{big:1})};
