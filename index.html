@@ -82,7 +82,8 @@ input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px 
 </section>
 
 <style>
-#table{height:100vh;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);padding:10px;gap:8px;--cw:54px}
+#table{height:100vh;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);padding:10px;gap:8px;--cw:88px}
+#table .meld .cd{margin-inline-start:calc(var(--cw)*-.55)}#table .meld .cd:first-child{margin-inline-start:0}#table .melds{gap:14px}
 .side{display:grid;grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0}
 .zone{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-radius:18px;border:1px solid rgba(217,182,112,.18);background:rgba(15,8,4,.22);overflow:auto}
 .zone.turn{border-color:var(--gold);background:rgba(217,182,112,.08);box-shadow:0 0 30px rgba(217,182,112,.18) inset}
