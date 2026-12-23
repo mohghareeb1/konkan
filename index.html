@@ -488,7 +488,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v14';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v15';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
@@ -575,6 +575,7 @@ function renderPlayer(){
   el.innerHTML=`<div class="wait"><div><h2>${esc(ME.name)}</h2><p>${!P?'بندور على الترابيزة... افتح الصفحة على اللابتوب واختار "أنا الترابيزة".':inGame?'فيه لعبة شغالة من غيرك. استنى لحد ما الترابيزة تبدأ لعبة جديدة.':'إنت جوه. استنى لحد ما الترابيزة توزّع الورق.'}</p><p style="font-size:13px">${esc(stat)}</p><p><button class="gh" id="pHome">رجوع</button></p></div></div>`;return}
  const s=mySeat(),me=P.pl[s],hand=me.h,my=P.tu===s&&P.ph==='play',dr=!!P.dr;
  // prune local state
+ if(P.rd!==lastRd){staged=[];sel.clear()}
  const hs=new Set(hand);staged=staged.map(g=>g.filter(c=>hs.has(c))).filter(g=>g.length);
  const stagedSet=new Set(staged.flat());for(const c of [...sel])if(!hs.has(c)||stagedSet.has(c))sel.delete(c);
  let auto=false;if(P.rd!==lastRd){lastRd=P.rd;known=null;fresh.clear();order=[];starts.clear();auto=true}
