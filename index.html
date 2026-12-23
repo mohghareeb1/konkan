@@ -267,7 +267,7 @@ function analyze(ids){
  const n=ids.length;if(n<3)return null;
  const js=ids.filter(isJ),nat=ids.filter(c=>!isJ(c));if(!nat.length)return null;
  const out=[];const r0=R(nat[0]);
- if(n<=4&&nat.every(c=>R(c)===r0)&&new Set(nat.map(S)).size===nat.length){const v=r0===1?11:r0>=10?10:r0;out.push({t:'set',v:v*n,ord:[...nat,...js],rank:r0})}
+ if(n<=4&&nat.every(c=>R(c)===r0)&&new Set(nat.map(S)).size===nat.length){const v=r0===1?10:r0>=10?10:r0;out.push({t:'set',v:v*n,ord:[...nat,...js],rank:r0})}
  if(nat.every(c=>S(c)===S(nat[0]))){
   for(const hi of nat.some(c=>R(c)===1)?[false,true]:[false]){
    const rk=nat.map(c=>R(c)===1&&hi?14:R(c));if(new Set(rk).size!==rk.length)continue;
@@ -488,7 +488,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v11';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v12';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
