@@ -488,7 +488,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v13';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v14';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
@@ -593,10 +593,10 @@ function renderPlayer(){
  el.innerHTML=`<div class="pbar">${P.pl.map((p,i)=>`<div class="pl ${P.tu===i&&P.ph==='play'?'turn':''}"><b>${esc(p.n)}${i===s?' (إنت)':''}</b>${p.sc} نقطة · ${p.h.length} ورقة${p.op?'':' · لسه'}</div>`).join('')}</div>
  ${resBlock}
  <div class="status ${my?'go':''}" style="padding:8px 0">${status}</div>
- ${allG.length&&my&&dr?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'}`}</div></div>`:''}
+ ${staged.length||(allG.length&&my&&dr)?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'}`}</div></div>`:''}
  <div class="hand">${show.map((c,i)=>cardHTML(c,(sel.has(c)?'sel ':'')+(isNew(c)?'new ':'')+(i&&starts.has(c)?'gs ':'')+(P.tk&&c===P.tc?'tk':''))).join('')}</div>
  <div class="acts">
- ${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${allG.length&&si.ok&&canOpen?'':'disabled'}>نزّل${allG.length&&si.ok?' ('+si.total+')':''}</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
+ ${my&&dr?'':`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button>`}${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${allG.length&&si.ok&&canOpen?'':'disabled'}>نزّل${allG.length&&si.ok?' ('+si.total+')':''}</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
  <p class="hint">اسحب أي ورقة بصباعك عشان تحركها، أو دوس «رتّب» يرتّبها مجموعات</p>
  <div class="tools"><button id="tA">رتّب</button><button id="pHome">خروج</button></div>
  ${stat?`<p style="text-align:center;font-size:13px;color:var(--mute);margin:0">${esc(stat)}</p>`:''}`;
