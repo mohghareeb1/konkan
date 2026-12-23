@@ -379,6 +379,13 @@ function loadScript(src){return new Promise((ok,no)=>{const s=document.createEle
 const PEERJS='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',QRJS='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 
 
+const MQTTJS='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',MQURL='wss://broker.emqx.io:8084/mqtt',MQT=c=>'konkan-mg1/'+c;
+function mqRelay(sub,onMsg){let cl=null;
+ loadScript(MQTTJS).then(()=>{cl=mqtt.connect(MQURL,{clientId:'kon'+Math.random().toString(36).slice(2,10),clean:true,reconnectPeriod:2000,connectTimeout:8000,keepalive:30});
+  cl.on('connect',()=>cl.subscribe(sub));
+  cl.on('message',(t,b)=>{try{onMsg(JSON.parse(b.toString()))}catch(_){}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cl&&!cl.connected)try{cl.reconnect()}catch(_){}})}).catch(()=>{});
+ return {pub(topic,o,retain){if(cl&&cl.connected)try{cl.publish(topic,JSON.stringify(o),{qos:0,retain:!!retain})}catch(_){}}}}
 async function netTable(onPlayers,setStat){
  if(inClaude){
   setStat('بيتصل...');
@@ -388,11 +395,12 @@ async function netTable(onPlayers,setStat){
   room.onPeers(ch=>{const m={};for(const p of ch.peers){const s=p.presence;if(s&&s.role==='p'&&s.pid)m[s.pid]={name:String(s.name||'لاعب').slice(0,16),acts:Array.isArray(s.acts)?s.acts:[],sel:Array.isArray(s.sel)?s.sel:[],on:true}}onPlayers(m)},e=>setStat('الاتصال وقف: '+e.code));
   return {send(pub){room.presence({role:'t',s:pub}).catch(e=>setStat('مشكلة في الإرسال: '+e.code))}};
  }
- await loadScript(PEERJS);
+ await loadScript(PEERJS).catch(()=>{});
  let code=store.get('kon_code');if(!code){code=String(1000+Math.floor(Math.random()*9000));store.set('kon_code',code)}
  const conns=new Map(),m={};let last=null,peer=null;
- const drop=id=>{const c=conns.get(id);conns.delete(id);try{c&&c.close()}catch(_){}let ch=false;for(const k in m)if(m[k].cid===id){delete m[k];ch=true}if(ch)onPlayers({...m})};
- const mk=()=>{peer=new Peer('konkan-'+code);
+ const mqRx={},SID=Math.random().toString(36).slice(2,8);let seq=0;
+ const drop=id=>{const c=conns.get(id);conns.delete(id);try{c&&c.close()}catch(_){}let ch=false;for(const k in m)if(m[k].cid===id){if(Date.now()-(mqRx[k]||0)<15000)m[k].cid='mq:'+k;else{delete m[k];ch=true}}if(ch)onPlayers({...m})};
+ const mk=()=>{if(!window.Peer)return;peer=new Peer('konkan-'+code);
   peer.on('open',()=>setStat('متصل. الكود '+code));
   peer.on('error',e=>{if(e.type==='unavailable-id'){setStat('بيجهّز الترابيزة...');try{peer.destroy()}catch(_){}setTimeout(mk,3000)}else if(e.type!=='peer-unavailable')setStat('مشكلة في الاتصال ('+e.type+')، بيحاول تاني...')});
   peer.on('disconnected',()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(_){}},1000)});
@@ -400,8 +408,12 @@ async function netTable(onPlayers,setStat){
    conn.on('data',d=>{conn.lastRx=Date.now();if(!d||!d.pid)return;for(const k in m)if(k!==d.pid&&m[k].cid===conn.peer)delete m[k];m[d.pid]={name:String(d.name||'لاعب').slice(0,16),acts:Array.isArray(d.acts)?d.acts:[],sel:Array.isArray(d.sel)?d.sel:[],on:true,cid:conn.peer};onPlayers({...m})});
    conn.on('close',()=>{if(conns.get(conn.peer)===conn)drop(conn.peer)});conn.on('error',()=>{if(conns.get(conn.peer)===conn)drop(conn.peer)})})};
  mk();
- setInterval(()=>{const now=Date.now();conns.forEach((c,id)=>{if(now-(c.lastRx||now)>45000)drop(id);else if(last&&c.open)try{c.send(last)}catch(_){}})},4000);
- return {code,send(pub){last=pub;conns.forEach(c=>{if(c.open)try{c.send(pub)}catch(_){}})}};
+ const rel=mqRelay(MQT(code)+'/p',d=>{if(!d||!d.pid)return;mqRx[d.pid]=Date.now();const prev=m[d.pid];const cid=prev&&conns.has(prev.cid)?prev.cid:'mq:'+d.pid;
+  m[d.pid]={name:String(d.name||'لاعب').slice(0,16),acts:Array.isArray(d.acts)?d.acts:[],sel:Array.isArray(d.sel)?d.sel:[],on:true,cid};onPlayers({...m})});
+ setInterval(()=>{const now=Date.now();conns.forEach((c,id)=>{if(now-(c.lastRx||now)>45000)drop(id);else if(last&&c.open)try{c.send(last)}catch(_){}});
+  let ch=false;for(const k in m)if(m[k].cid==='mq:'+k&&now-(mqRx[k]||0)>45000){delete m[k];ch=true}if(ch)onPlayers({...m});
+  if(last)rel.pub(MQT(code)+'/t',last,true)},4000);
+ return {code,send(pub){last=pub?{...pub,_s:SID,_q:++seq}:pub;conns.forEach(c=>{if(c.open)try{c.send(last)}catch(_){}});rel.pub(MQT(code)+'/t',last,true)}};
 }
 
 async function netPlayer(code,onPub,setStat){
@@ -413,32 +425,37 @@ async function netPlayer(code,onPub,setStat){
   room.onPeers(ch=>{const t=ch.peers.find(p=>p.presence&&p.presence.role==='t'&&p.presence.s);onPub(t?t.presence.s:null)},e=>setStat('الاتصال وقف: '+e.code));
   return {update(o){room.presence({role:'p',...o}).catch(()=>{})}};
  }
- await loadScript(PEERJS);
- let peer=null,conn=null,lastO=null,gen=0,lastRx=0,timer=null,pTimer=null,cTimer=null,got=false;
+ await loadScript(PEERJS).catch(()=>{});
+ let peer=null,conn=null,lastO=null,gen=0,lastRx=0,timer=null,pTimer=null,cTimer=null,got=false,mqRx=0,lastS=null,lastQ=0,shown=null;
+ const show=t=>{if(t!==shown){shown=t;setStat(t)}};
+ const st=t=>{if(t&&Date.now()-mqRx<10000)return;show(t)};
+ const rx=d=>{if(d&&d._s){if(d._s===lastS&&d._q<=lastQ)return;lastS=d._s;lastQ=d._q}onPub(d)};
+ const rel=mqRelay(MQT(code)+'/t',d=>{mqRx=Date.now();show('');rx(d)});
  const later=(ms)=>{clearTimeout(timer);timer=setTimeout(connect,ms)};
  const connect=()=>{if(!peer||peer.destroyed){mk();return}if(!peer.open){later(1500);return}
   const g=++gen;clearTimeout(cTimer);got=false;try{conn&&conn.close()}catch(_){}
-  setStat('بيدور على ترابيزة '+code+'...');
+  st('بيدور على ترابيزة '+code+'...');
   const c=peer.connect('konkan-'+code,{reliable:true});conn=c;lastRx=Date.now();
-  cTimer=setTimeout(()=>{if(g===gen&&!got){setStat('الترابيزة مش بترد، بيحاول تاني...');later(0)}},8000);
-  c.on('open',()=>{if(g!==gen)return;lastRx=Date.now();if(!got)setStat('اتوصل، مستني الترابيزة...');if(lastO)c.send(lastO)});
-  c.on('data',d=>{if(g!==gen)return;lastRx=Date.now();if(!got){got=true;clearTimeout(cTimer);setStat('')}onPub(d)});
-  const lost=()=>{if(g!==gen)return;got=false;setStat('بيعيد الاتصال بالترابيزة...');later(1500)};
+  cTimer=setTimeout(()=>{if(g===gen&&!got){st('الترابيزة مش بترد، بيحاول تاني...');later(0)}},8000);
+  c.on('open',()=>{if(g!==gen)return;lastRx=Date.now();if(!got)st('اتوصل، مستني الترابيزة...');if(lastO)c.send(lastO)});
+  c.on('data',d=>{if(g!==gen)return;lastRx=Date.now();if(!got){got=true;clearTimeout(cTimer);st('')}rx(d)});
+  const lost=()=>{if(g!==gen)return;got=false;st('بيعيد الاتصال بالترابيزة...');later(1500)};
   c.on('close',lost);c.on('error',lost)};
  const mk=()=>{gen++;clearTimeout(timer);clearTimeout(cTimer);clearTimeout(pTimer);got=false;
   try{conn&&conn.close()}catch(_){}try{peer&&peer.destroy()}catch(_){}
-  setStat('بيتصل بالسيرفر...');const p=new Peer();peer=p;
-  pTimer=setTimeout(()=>{if(peer===p&&!p.open){setStat('السيرفر مش بيرد، بيحاول تاني...');mk()}},10000);
+  if(!window.Peer){st('بيتصل...');return}
+  st('بيتصل بالسيرفر...');const p=new Peer();peer=p;
+  pTimer=setTimeout(()=>{if(peer===p&&!p.open){st('السيرفر مش بيرد، بيحاول تاني...');mk()}},10000);
   p.on('open',()=>{if(peer!==p)return;clearTimeout(pTimer);later(0)});
   p.on('disconnected',()=>{if(peer===p&&!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(_){}},1000)});
   p.on('error',e=>{if(peer!==p)return;
-   if(e.type==='peer-unavailable'){got=false;setStat('مستني الترابيزة (اتأكد إن اللابتوب فاتح على الكود '+code+')');later(2500)}
-   else if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type)){setStat('النت قطع، بيحاول تاني...');setTimeout(()=>{if(peer===p)mk()},3000)}
-   else{setStat('مشكلة في الاتصال ('+e.type+')، بيحاول تاني...');setTimeout(()=>{if(peer===p)mk()},3000)}})};
+   if(e.type==='peer-unavailable'){got=false;st('مستني الترابيزة (اتأكد إن اللابتوب فاتح على الكود '+code+')');later(2500)}
+   else if(['network','server-error','socket-error','socket-closed','unavailable-id'].includes(e.type)){st('النت قطع، بيحاول تاني...');setTimeout(()=>{if(peer===p)mk()},3000)}
+   else{st('مشكلة في الاتصال ('+e.type+')، بيحاول تاني...');setTimeout(()=>{if(peer===p)mk()},3000)}})};
  mk();
- setInterval(()=>{if(conn&&conn.open&&got){if(Date.now()-lastRx>15000){got=false;setStat('بيعيد الاتصال بالترابيزة...');later(0)}else if(lastO)try{conn.send({...lastO,ping:1})}catch(_){}}},4000);
+ setInterval(()=>{if(conn&&conn.open&&got){if(Date.now()-lastRx>15000){got=false;st('بيعيد الاتصال بالترابيزة...');later(0)}else if(lastO)try{conn.send({...lastO,ping:1})}catch(_){}}if(lastO)rel.pub(MQT(code)+'/p',lastO)},4000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(!peer||peer.destroyed||!peer.open)mk();else if(!conn||!conn.open||Date.now()-lastRx>8000)later(0)});
- return {retry:mk,update(o){lastO=o;if(conn&&conn.open)try{conn.send(o)}catch(_){}}};
+ return {retry:mk,update(o){lastO=o;if(conn&&conn.open)try{conn.send(o)}catch(_){}rel.pub(MQT(code)+'/p',o)}};
 }
 
 // --- table ---
@@ -496,7 +513,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v16';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v17';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
