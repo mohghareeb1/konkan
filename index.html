@@ -315,8 +315,8 @@ function act(G,pi,a){
   G.wasOpen=p.opened;p.hand.push(G.stock.pop());G.drew=true;G.snap=snapOf(G);G.msg=`${nm} سحب من الكومة`;return null}
  case 'take':{
   if(G.drew)return 'إنت سحبت خلاص';if(!G.disc.length)return 'مفيش ورق مرمي';
-  const before=snapOf(G);G.wasOpen=p.opened;const c=G.disc.pop();p.hand.push(c);G.drew=true;G.took=c;G.snap=before;
-  G.msg=`${nm} خد ورقة الأرض (لازم ينزّل بيها)`;return null}
+  const before=snapOf(G);G.wasOpen=p.opened;const c=G.disc.pop();p.hand.push(c);G.drew=true;G.took=c;G.snap=before;if(p.opened)G.mgo=2;
+  G.msg=p.opened?`${nm} خد ورقة الأرض (لازم يخلص ورقه)`:`${nm} خد ورقة الأرض (لازم ينزّل بيها)`;return null}
  case 'meld':{
   if(!G.drew)return 'اسحب الأول';
   const gs=a.gs;if(!Array.isArray(gs)||!gs.length)return 'مفيش مجموعات';
@@ -351,7 +351,7 @@ function act(G,pi,a){
  case 'disc':{
   if(!G.drew)return 'اسحب الأول';const c=a.c;if(!p.hand.includes(c))return 'الورقة دي مش معاك';
   if(G.took!==null&&p.hand.includes(G.took))return 'الورقة اللي خدتها من الأرض لازم تنزّل بيها في نفس الدور. أو دوس تراجع';
-  if(G.mgo&&p.hand.length!==1)return 'بدّلت جوكر، لازم تخلص ورقك في الدور ده. أو دوس تراجع';
+  if(G.mgo&&p.hand.length!==1)return G.mgo===2?'خدت من الأرض بعد ما نزّلت، لازم تخلص كل ورقك في الدور ده. أو دوس تراجع':'بدّلت جوكر، لازم تخلص ورقك في الدور ده. أو دوس تراجع';
   {const fits=x=>!isJ(x)&&G.melds.some(m=>analyze([...m.c,x]));if(fits(c)&&!p.hand.every(x=>x===c||fits(x)))return p.opened?'الورقة دي بتركب على مجموعة نازلة، ماينفعش ترميها. ضيفها على المجموعة':'الورقة دي بتركب على مجموعة نازلة، ماينفعش ترميها. ارمي ورقة تانية'}
   takeCards(p.hand,[c]);G.disc.push(c);G.msg=`${nm} رمى ورقة`;
   if(!p.hand.length)return endRound(G,pi);
@@ -462,7 +462,7 @@ async function netPlayer(code,onPub,setStat){
 // --- table ---
 let G=null,TN=null,PL={};
 function pubOf(){
- return {ph:G.phase,rd:G.round,tu:G.turn,dr:G.drew?1:0,tk:G.took!==null?1:0,tc:G.took,mg:G.mgo?1:0,st:G.stock.length,d:G.disc.length?G.disc[G.disc.length-1]:null,
+ return {ph:G.phase,rd:G.round,tu:G.turn,dr:G.drew?1:0,tk:G.took!==null?1:0,tc:G.took,mg:G.mgo===2?2:G.mgo?1:0,st:G.stock.length,d:G.disc.length?G.disc[G.disc.length-1]:null,
   pl:G.players.map(p=>({id:p.pid,n:p.name,op:p.opened?1:0,sc:p.score,h:p.hand})),m:G.melds.map(m=>[m.o,...m.c]),msg:G.msg,res:G.res,ack:G.ack,e:G.err,
   lob:G.phase==='lobby'?Object.entries(PL).map(([k,v])=>v.name):null};
 }
@@ -514,7 +514,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v18';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v19';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
@@ -613,7 +613,7 @@ function renderPlayer(){
  const pend=sel.size>=3&&analyze([...sel])?[[...order.filter(c=>sel.has(c))]]:[],allG=[...staged,...pend];
  const si=stageInfo(allG,me.op);
  const canOpen=me.op||(!!P.tk&&((si.total>=OPEN_MIN&&si.run)||(hand.length-si.cnt<=1)));
- let status=P.ph!=='play'?'':my?(dr?(P.tk&&hand.includes(P.tc)?'خدت من الأرض: لازم تنزّل بالورقة المعلّمة':P.mg?'بدّلت جوكر: لازم تخلص ورقك':'نزّل، أو اختار ورق والمس المجموعة على الترابيزة، وبعدين ارمي'):'دورك: اسحب من الترابيزة (الكومة أو الأرض)'):`دور ${esc(P.pl[P.tu]?.n)}`;
+ let status=P.ph!=='play'?'':my?(dr?(P.tk&&hand.includes(P.tc)?'خدت من الأرض: لازم تنزّل بالورقة المعلّمة':P.mg===2?'خدت من الأرض: لازم تخلص كل ورقك':P.mg?'بدّلت جوكر: لازم تخلص ورقك':'نزّل، أو اختار ورق والمس المجموعة على الترابيزة، وبعدين ارمي'):'دورك: اسحب من الترابيزة (الكومة أو الأرض)'):`دور ${esc(P.pl[P.tu]?.n)}`;
  let resBlock='';
  if(P.ph==='end'||P.ph==='over')resBlock=`<div class="pres">${resHTML(P.res,P.ph,P.pl)}<button class="pri" style="width:100%;margin-top:10px" id="pNext">${P.ph==='over'?'لعبة جديدة':'الجولة الجاية'}</button></div>`;
  const byOwner=P.pl.map((p,i)=>({i,n:p.n,ms:P.m.map((m,k)=>({k,o:m[0],c:m.slice(1)})).filter(x=>x.o===i)})).filter(x=>x.ms.length);
