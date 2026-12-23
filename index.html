@@ -324,6 +324,7 @@ function act(G,pi,a){
   const an=gs.map(analyze);if(an.some(x=>!x))return 'فيه مجموعة مش سليمة';
   const total=an.reduce((s,x)=>s+x.v,0),run=an.some(x=>x.t==='run'),left=p.hand.length-all.length;
   if(!p.opened){
+   if(G.took===null)return 'أول نزلة لازم تكون بورقة الأرض: خد الورقة المرمية ونزّل بيها';
    if(!(total>=OPEN_MIN&&run)&&left>1)return total<OPEN_MIN?`أول نزلة لازم ${OPEN_MIN} نقطة (معاك ${total})`:'أول نزلة لازم يكون فيها سلسلة';
    p.opened=true;
   }
@@ -513,7 +514,7 @@ function startTable(){
  $('home').classList.add('hide');document.body.classList.add('tablemode');location.hash='table';store.set('kon_role','table');
  renderTable();
  netTable(onPlayers,t=>{$('netStat').textContent=t}).then(n=>{TN=n;if(!n)return;
-  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v17';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
+  if(n.code){$('lobbyCode').classList.remove('hide');$('codeTxt').textContent=n.code;$('tCode').textContent='كود الترابيزة: '+n.code+' · v18';$('tCode').classList.remove('hide');loadScript(QRJS).then(()=>{const q=qrcode(0,'M');const u=location.origin+location.pathname+'?r='+n.code+'#player';q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2})}).catch(()=>{});$('lobbyHow').textContent='على كل موبايل افتح نفس اللينك، اكتب اسمك والكود، أو اعمل سكان للـ QR.'}
   tPublish()});
  $('lobbyHow').textContent=inClaude?'افتح نفس لينك الصفحة دي على كل موبايل، اكتب اسمك ودوس "أنا لاعب".':'';
 }
@@ -611,7 +612,7 @@ function renderPlayer(){
  const show=order.filter(c=>!stagedSet.has(c));
  const pend=sel.size>=3&&analyze([...sel])?[[...order.filter(c=>sel.has(c))]]:[],allG=[...staged,...pend];
  const si=stageInfo(allG,me.op);
- const canOpen=me.op||(si.total>=OPEN_MIN&&si.run)||(hand.length-si.cnt<=1);
+ const canOpen=me.op||(!!P.tk&&((si.total>=OPEN_MIN&&si.run)||(hand.length-si.cnt<=1)));
  let status=P.ph!=='play'?'':my?(dr?(P.tk&&hand.includes(P.tc)?'خدت من الأرض: لازم تنزّل بالورقة المعلّمة':P.mg?'بدّلت جوكر: لازم تخلص ورقك':'نزّل، أو اختار ورق والمس المجموعة على الترابيزة، وبعدين ارمي'):'دورك: اسحب من الترابيزة (الكومة أو الأرض)'):`دور ${esc(P.pl[P.tu]?.n)}`;
  let resBlock='';
  if(P.ph==='end'||P.ph==='over')resBlock=`<div class="pres">${resHTML(P.res,P.ph,P.pl)}<button class="pri" style="width:100%;margin-top:10px" id="pNext">${P.ph==='over'?'لعبة جديدة':'الجولة الجاية'}</button></div>`;
@@ -619,7 +620,7 @@ function renderPlayer(){
  el.innerHTML=`<div class="pbar">${P.pl.map((p,i)=>`<div class="pl ${P.tu===i&&P.ph==='play'?'turn':''}"><b>${esc(p.n)}${i===s?' (إنت)':''}</b>${p.sc} نقطة · ${p.h.length} ورقة${p.op?'':' · لسه'}</div>`).join('')}</div>
  ${resBlock}
  <div class="status ${my?'go':''}" style="padding:8px 0">${status}</div>
- ${staged.length||(allG.length&&my&&dr)?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'}`}</div></div>`:''}
+ ${staged.length||(allG.length&&my&&dr)?`<div class="stage">${staged.map((g,k)=>{const a=analyze(g);return `<span class="g"><span class="meld">${g.map(c=>cardHTML(c)).join('')}</span><button class="x" data-x="${k}">✕ ${a?a.v:'غلط'}</button></span>`}).join('')}<div class="sum">${si.ok?`المجموع ${si.total}`:'فيه مجموعة غلط'}${me.op?'':` · ${si.total>=OPEN_MIN?'51 ✓':'محتاج 51'} · ${si.run?'سلسلة ✓':'محتاج سلسلة'} · ${P.tk?'ورقة الأرض ✓':'لازم تاخد ورقة الأرض'}`}</div></div>`:''}
  <div class="hand">${show.map((c,i)=>cardHTML(c,(sel.has(c)?'sel ':'')+(isNew(c)?'new ':'')+(i&&starts.has(c)?'gs ':'')+(P.tk&&c===P.tc?'tk':''))).join('')}</div>
  <div class="acts">
  ${my&&dr?'':`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button>`}${my&&dr?`<button id="aGroup" ${sel.size>=3&&analyze([...sel])?'':'disabled'}>اعمل مجموعة</button><button class="pri" id="aMeld" ${allG.length&&si.ok&&canOpen?'':'disabled'}>نزّل${allG.length&&si.ok?' ('+si.total+')':''}</button><button class="pri" id="aDisc" ${sel.size===1?'':'disabled'}>ارمي</button><button class="gh" id="aUndo">تراجع</button>`:''}</div>
